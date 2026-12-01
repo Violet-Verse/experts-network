@@ -16,12 +16,16 @@ interface ProfilePayload {
   timeZone: string;
   languages: string[];
   portfolioLinks: string;
+  primarySkill: string;
+  aiUsageFrequency: string;
+  expertiseStatement: string;
   tags: TagInput[];
   profileSharing: boolean;
   marketingEmails: boolean;
+  researchOptIn: boolean;
 }
 
-const CONSENT_TYPES = ["profile_sharing", "marketing_emails"] as const;
+const CONSENT_TYPES = ["profile_sharing", "marketing_emails", "research_participation"] as const;
 
 const MAX_TAGS = 30;
 const ALLOWED_TAG_CATEGORIES = new Set(["occupation", "skill", "industry", "domain_expertise", "task_capability"]);
@@ -98,6 +102,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         time_zone: isNonEmptyString(payload.timeZone) ? payload.timeZone.trim().slice(0, 60) : null,
         languages,
         portfolio_links: isNonEmptyString(payload.portfolioLinks) ? payload.portfolioLinks.trim().slice(0, 500) : null,
+        primary_skill: isNonEmptyString(payload.primarySkill) ? payload.primarySkill.trim().slice(0, 120) : null,
+        ai_usage_frequency: isNonEmptyString(payload.aiUsageFrequency)
+          ? payload.aiUsageFrequency.trim().slice(0, 40)
+          : null,
+        expertise_statement: isNonEmptyString(payload.expertiseStatement)
+          ? payload.expertiseStatement.trim().slice(0, 2000)
+          : null,
       }),
     });
 
@@ -160,6 +171,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const consentValues: Record<(typeof CONSENT_TYPES)[number], boolean> = {
       profile_sharing: payload.profileSharing === true,
       marketing_emails: payload.marketingEmails === true,
+      research_participation: payload.researchOptIn === true,
     };
     for (const type of CONSENT_TYPES) {
       const latestRes = await fetch(

@@ -70,6 +70,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(502).json({ error: "Failed to save your assessment result." });
     }
 
+    // Best-effort cache onto the profile, if one exists yet — mirrors the
+    // existing reliability_score/expert_ratings pattern. Never fails the
+    // request: assessment_attempts stays the real record either way.
+    try {
+      await fetch(`${url.replace(/\/$/, "")}/rest/v1/experts?user_id=eq.${user.id}`, {
+        method: "PATCH",
+        headers: {
+          apikey: serviceRoleKey,
+          Authorization: `Bearer ${serviceRoleKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ ai_assessment_score: score }),
+      });
+    } catch (err) {
+      console.error("Non-fatal: failed to cache ai_assessment_score onto experts:", err);
+    }
+
     return res.status(200).json({
       ok: true,
       score,

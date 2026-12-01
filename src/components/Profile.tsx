@@ -12,6 +12,10 @@ interface ExpertRow {
   time_zone: string | null;
   languages: string[];
   portfolio_links: string | null;
+  primary_skill: string | null;
+  ai_usage_frequency: string | null;
+  expertise_statement: string | null;
+  ai_assessment_score: number | null;
 }
 
 interface TagRow {
@@ -33,7 +37,9 @@ const CATEGORY_LABELS: Record<string, string> = {
   task_capability: "Task Capability",
 };
 
-const COMPLETENESS_FIELD_COUNT = 8; // fullName, profession, bio, location, timeZone, portfolioLinks, yearsExperience, tags
+const COMPLETENESS_FIELD_COUNT = 9; // fullName, profession, bio, location, timeZone, portfolioLinks, yearsExperience, primarySkill, tags
+
+const AI_USAGE_FREQUENCY_OPTIONS = ["Daily", "Weekly", "Monthly", "Rarely", "Never"];
 
 export function Profile({ session }: { session: Session }) {
   const [loading, setLoading] = useState(true);
@@ -47,10 +53,15 @@ export function Profile({ session }: { session: Session }) {
   const [timeZone, setTimeZone] = useState("");
   const [languages, setLanguages] = useState("");
   const [portfolioLinks, setPortfolioLinks] = useState("");
+  const [primarySkill, setPrimarySkill] = useState("");
+  const [aiUsageFrequency, setAiUsageFrequency] = useState("");
+  const [expertiseStatement, setExpertiseStatement] = useState("");
+  const [aiAssessmentScore, setAiAssessmentScore] = useState<number | null>(null);
   const [selectedTags, setSelectedTags] = useState<SelectedTag[]>([]);
   const [tagQuery, setTagQuery] = useState("");
   const [profileSharing, setProfileSharing] = useState(false);
   const [marketingEmails, setMarketingEmails] = useState(false);
+  const [researchOptIn, setResearchOptIn] = useState(false);
 
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
@@ -82,6 +93,7 @@ export function Profile({ session }: { session: Session }) {
         }
         setProfileSharing(latest.get("profile_sharing") ?? false);
         setMarketingEmails(latest.get("marketing_emails") ?? false);
+        setResearchOptIn(latest.get("research_participation") ?? false);
       }
 
       if (expert) {
@@ -94,6 +106,10 @@ export function Profile({ session }: { session: Session }) {
         setTimeZone(e.time_zone ?? "");
         setLanguages((e.languages ?? []).join(", "));
         setPortfolioLinks(e.portfolio_links ?? "");
+        setPrimarySkill(e.primary_skill ?? "");
+        setAiUsageFrequency(e.ai_usage_frequency ?? "");
+        setExpertiseStatement(e.expertise_statement ?? "");
+        setAiAssessmentScore(e.ai_assessment_score);
 
         const { data: links } = await supabase
           .from("expert_tags")
@@ -155,10 +171,21 @@ export function Profile({ session }: { session: Session }) {
       timeZone,
       portfolioLinks,
       yearsExperience,
+      primarySkill,
       selectedTags.length > 0 ? "x" : "",
     ].filter((v) => v.trim().length > 0).length;
     return { filled, total: COMPLETENESS_FIELD_COUNT };
-  }, [fullName, profession, bio, location, timeZone, portfolioLinks, yearsExperience, selectedTags.length]);
+  }, [
+    fullName,
+    profession,
+    bio,
+    location,
+    timeZone,
+    portfolioLinks,
+    yearsExperience,
+    primarySkill,
+    selectedTags.length,
+  ]);
 
   const handleSave = async () => {
     if (!fullName.trim()) {
@@ -184,9 +211,13 @@ export function Profile({ session }: { session: Session }) {
           timeZone,
           languages: languages.split(",").map((l) => l.trim()).filter(Boolean),
           portfolioLinks,
+          primarySkill,
+          aiUsageFrequency,
+          expertiseStatement,
           tags: selectedTags,
           profileSharing,
           marketingEmails,
+          researchOptIn,
         }),
       });
       const data = await res.json();
@@ -251,6 +282,13 @@ export function Profile({ session }: { session: Session }) {
           >
             {marketingEmails ? "✓ " : ""}Email me about new opportunities
           </button>
+          <button
+            type="button"
+            className={`chip${researchOptIn ? " selected" : ""}`}
+            onClick={() => setResearchOptIn((v) => !v)}
+          >
+            {researchOptIn ? "✓ " : ""}Contact me about future research studies
+          </button>
         </div>
       </div>
 
@@ -276,6 +314,26 @@ export function Profile({ session }: { session: Session }) {
             value={yearsExperience}
             onChange={(e) => setYearsExperience(e.target.value)}
           />
+        </div>
+        <div className="card">
+          <label className="card-title">Primary Skill</label>
+          <input
+            type="text"
+            value={primarySkill}
+            onChange={(e) => setPrimarySkill(e.target.value)}
+            placeholder="The one thing you're most known for"
+          />
+        </div>
+        <div className="card">
+          <label className="card-title">AI Usage Frequency</label>
+          <select value={aiUsageFrequency} onChange={(e) => setAiUsageFrequency(e.target.value)}>
+            <option value="">Select one</option>
+            {AI_USAGE_FREQUENCY_OPTIONS.map((opt) => (
+              <option key={opt} value={opt}>
+                {opt}
+              </option>
+            ))}
+          </select>
         </div>
         <div className="card">
           <label className="card-title">Location</label>
@@ -312,6 +370,23 @@ export function Profile({ session }: { session: Session }) {
           <label className="card-title">Bio</label>
           <textarea value={bio} onChange={(e) => setBio(e.target.value)} rows={4} />
         </div>
+        <div className="card span-2">
+          <label className="card-title">Expertise Statement</label>
+          <p className="card-hint">What do you know that AI may miss?</p>
+          <textarea
+            value={expertiseStatement}
+            onChange={(e) => setExpertiseStatement(e.target.value)}
+            rows={3}
+          />
+        </div>
+        {aiAssessmentScore != null && (
+          <div className="card">
+            <label className="card-title">AI Literacy Assessment Score</label>
+            <p className="card-hint" style={{ margin: 0 }}>
+              {aiAssessmentScore} — from your most recent attempt on the Assessment tab.
+            </p>
+          </div>
+        )}
       </div>
 
       <div className="card span-2" style={{ marginTop: 20 }}>
